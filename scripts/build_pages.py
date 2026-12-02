@@ -190,8 +190,8 @@ figcaption{font-size:11px;color:var(--mist);margin-top:10px;line-height:1.6}
 .more span{color:var(--mist)}
 footer{border-top:1px solid var(--stone);padding:36px 56px;font-size:11px;letter-spacing:1px;color:var(--mist);line-height:1.9;display:flex;flex-wrap:wrap;gap:40px}
 footer a{color:var(--mist)}
-.share{margin:-12px 0 30px}
-.share-btn{background:none;border:1px solid var(--gold);color:var(--gold);padding:10px 18px;font:inherit;font-size:10px;letter-spacing:2.5px;text-transform:uppercase;cursor:pointer;transition:background .3s,color .3s}
+.share{margin:-14px 0 32px}
+.share-btn{background:none;border:1px solid rgba(184,151,90,.55);color:var(--gold);padding:6px 12px;font:inherit;font-size:9px;letter-spacing:2px;line-height:1.4;text-transform:uppercase;cursor:pointer;transition:background .3s,color .3s}
 .share-btn:hover{background:var(--gold);color:var(--ink)}
 .share-menu{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:12px}
 .share-menu[hidden]{display:none}
