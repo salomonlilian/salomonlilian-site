@@ -5,6 +5,7 @@ from the entry data embedded in index.html. Re-run after any change to a paintin
     python3 scripts/build_pages.py
 """
 import html, json, re, datetime, pathlib
+from urllib.parse import quote
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = "https://salomonlilian.com"
@@ -189,8 +190,82 @@ figcaption{font-size:11px;color:var(--mist);margin-top:10px;line-height:1.6}
 .more span{color:var(--mist)}
 footer{border-top:1px solid var(--stone);padding:36px 56px;font-size:11px;letter-spacing:1px;color:var(--mist);line-height:1.9;display:flex;flex-wrap:wrap;gap:40px}
 footer a{color:var(--mist)}
+.share{margin:-12px 0 30px}
+.share-btn{background:none;border:1px solid var(--gold);color:var(--gold);padding:10px 18px;font:inherit;font-size:10px;letter-spacing:2.5px;text-transform:uppercase;cursor:pointer;transition:background .3s,color .3s}
+.share-btn:hover{background:var(--gold);color:var(--ink)}
+.share-menu{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:12px}
+.share-menu[hidden]{display:none}
+.share-menu a,.share-menu button{background:none;border:0;padding:0;font:inherit;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--ivory);opacity:.85;text-decoration:none;cursor:pointer}
+.share-menu a:hover,.share-menu button:hover{color:var(--gold);opacity:1}
 @media(max-width:900px){header{padding:18px 20px;gap:16px}.brand{font-size:16px;letter-spacing:3px;white-space:nowrap}.back{white-space:nowrap;letter-spacing:2px}main{grid-template-columns:1fr;gap:36px;padding:32px 20px 64px}.media{position:static;padding:20px}h1{font-size:30px}.more{padding:36px 20px}.more ul{columns:1}footer{padding:28px 20px}}
 """
+
+
+FONT_SERIF = "/usr/share/fonts/truetype/google-fonts/ofl/cardo/Cardo-Regular.ttf"
+FONT_ITALIC = "/usr/share/fonts/truetype/google-fonts/ofl/cardo/Cardo-Italic.ttf"
+FONT_SANS = "/usr/share/fonts/opentype/inter/Inter-Light.otf"
+
+
+def share_image(key, d, title, img):
+    """1200x630 preview shown by WhatsApp, Mail, etc.: the painting with the gallery's name on it."""
+    out = ROOT / "images" / "share" / f"{SLUGS[key]}.jpg"
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        return out if out.exists() else None
+    W, H, INK, IVORY, GOLD, MIST = 1200, 630, (10, 9, 7), (237, 230, 214), (184, 151, 90), (122, 110, 96)
+    c = Image.new("RGB", (W, H), INK)
+    p = Image.open(ROOT / img).convert("RGB")
+    box_w, box_h = 640, H - 80
+    p.thumbnail((box_w, box_h), Image.LANCZOS)
+    c.paste(p, (40 + (box_w - p.width) // 2, (H - p.height) // 2))
+    dr = ImageDraw.Draw(c)
+    x = 720
+    f_brand = ImageFont.truetype(FONT_SERIF, 46)
+    f_small = ImageFont.truetype(FONT_SANS, 17)
+    f_artist = ImageFont.truetype(FONT_SANS, 19)
+    f_title = ImageFont.truetype(FONT_ITALIC, 30)
+    dr.text((x, 64), "SALOMON LILIAN", font=f_brand, fill=IVORY)
+    dr.text((x, 124), "DUTCH OLD MASTER PAINTINGS", font=f_small, fill=GOLD)
+    dr.text((x, 150), "AMSTERDAM  \u00b7  GENEVA", font=f_small, fill=MIST)
+    dr.line((x, 200, W - 60, 200), fill=(74, 64, 53), width=1)
+    dr.text((x, 232), d["artist"].upper(), font=f_artist, fill=GOLD)
+    words, lines, cur = title.split(), [], ""
+    for w_ in words:
+        test = (cur + " " + w_).strip()
+        if dr.textlength(test, font=f_title) > W - 60 - x and cur:
+            lines.append(cur); cur = w_
+        else:
+            cur = test
+    lines.append(cur)
+    if len(lines) > 5:
+        lines = lines[:5]; lines[-1] += " \u2026"
+    y = 270
+    for ln in lines:
+        dr.text((x, y), ln, font=f_title, fill=IVORY); y += 40
+    dr.text((x, H - 70), "\u00a9 Salomon Lilian  \u00b7  salomonlilian.com", font=f_small, fill=MIST)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    c.save(out, "JPEG", quality=86, optimize=True, progressive=True)
+    return out
+
+
+SHARE_JS = """<script>
+(function () {
+  var box = document.querySelector('.share'); if (!box) return;
+  var url = document.querySelector('link[rel=canonical]').href;
+  var msg = document.querySelector('meta[property="og:title"]').content.replace(' | Salomon Lilian', '') + ' \u2013 Salomon Lilian Dutch Old Master Paintings, Amsterdam & Geneva';
+  var menu = box.querySelector('.share-menu'), cp = box.querySelector('.share-copy');
+  box.querySelector('.share-btn').addEventListener('click', function () {
+    if (navigator.share) navigator.share({ title: msg, text: msg, url: url }).catch(function () {});
+    else menu.hidden = !menu.hidden;
+  });
+  cp.addEventListener('click', function () {
+    function done() { cp.textContent = 'Link copied'; setTimeout(function () { cp.textContent = 'Copy link'; }, 2000); }
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link:', url); });
+    else window.prompt('Copy this link:', url);
+  });
+})();
+</script>"""
 
 
 def page(key, d, imgs, hidden, pdfs, all_items):
@@ -199,6 +274,8 @@ def page(key, d, imgs, hidden, pdfs, all_items):
     title = short_title(key, d, imgs)
     img, alt = imgs[key]
     desc = meta_desc(d)
+    si = share_image(key, d, title, img)
+    share_img = f"images/share/{SLUGS[key]}.jpg" if si else img
     doc_title = f"{d['artist']}, {title} | Salomon Lilian Dutch Old Master Paintings"
     parts = []
     parts.append(f'<p class="artist">{e(d["artist"])}</p><p class="life">{e(d["life"])}</p>')
@@ -206,6 +283,13 @@ def page(key, d, imgs, hidden, pdfs, all_items):
         parts.append(f'<p class="aka">Also known as {e(" · ".join(ALSO_KNOWN[d["artist"]]))}</p>')
     parts.append(f'<h1>{e(d["title"])}</h1>')
     parts.append('<ul class="details">' + "".join(f"<li>{e(x)}</li>" for x in d["details"]) + "</ul>")
+    msg = f"{d['artist']}, {title} \u2013 Salomon Lilian Dutch Old Master Paintings, Amsterdam & Geneva"
+    parts.append(
+        '<div class="share"><button class="share-btn" type="button">Share this work</button>'
+        '<div class="share-menu" hidden>'
+        f'<a href="mailto:?subject={e(quote(msg))}&amp;body={e(quote(msg + chr(10) + chr(10) + url))}">Email</a>'
+        f'<a href="https://wa.me/?text={e(quote(msg + " " + url))}" target="_blank" rel="noopener">WhatsApp</a>'
+        '<button type="button" class="share-copy">Copy link</button></div></div>')
     essay = []
     if d.get("essay_heading"):
         essay.append(f"<h2>{e(d['essay_heading'])}</h2>")
@@ -237,10 +321,13 @@ def page(key, d, imgs, hidden, pdfs, all_items):
 <link rel="canonical" href="{url}">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Salomon Lilian Dutch Old Master Paintings">
-<meta property="og:title" content="{e(d['artist'] + ', ' + title)}">
+<meta property="og:title" content="{e(d['artist'] + ', ' + title + ' | Salomon Lilian')}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="{SITE}/{e(img)}">
+<meta property="og:image" content="{SITE}/{e(share_img)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{e(d['artist'] + ', ' + title + ' \u2013 Salomon Lilian Dutch Old Master Paintings')}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garant:ital,wght@0,300;0,400;1,300&family=Inter:wght@300;400&display=swap" rel="stylesheet">
@@ -262,6 +349,7 @@ def page(key, d, imgs, hidden, pdfs, all_items):
 <div>Rue Verdaine 6, CH-1204 Geneva</div>
 <div><a href="tel:+33627812629">+33 627 812 629</a> · <a href="mailto:salomonlilianoldmasters@gmail.com">salomonlilianoldmasters@gmail.com</a></div>
 </footer>
+{SHARE_JS}
 </body>
 </html>
 """

@@ -286,6 +286,13 @@
     transition: background 0.3s, color 0.3s;
   }
   .entry-pdf:hover { background: var(--gold); color: var(--ink); }
+  .share { position: relative; margin: -6px 0 26px; }
+  .share-btn { background: none; border: 1px solid var(--gold); color: var(--gold); padding: 10px 18px; font: inherit; font-size: 10px; letter-spacing: 2.5px; text-transform: uppercase; cursor: pointer; transition: background 0.3s, color 0.3s; }
+  .share-btn:hover { background: var(--gold); color: var(--ink); }
+  .share-menu { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; }
+  .share-menu[hidden] { display: none; }
+  .share-menu a, .share-menu button { background: none; border: 0; padding: 0; font: inherit; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--ivory); opacity: 0.85; text-decoration: none; cursor: pointer; }
+  .share-menu a:hover, .share-menu button:hover { color: var(--gold); opacity: 1; }
   body.entry-open { overflow: hidden; }
   @media (max-width: 820px) {
     .entry-dialog[open] { grid-template-columns: 1fr; overflow-y: auto; }
@@ -1305,6 +1312,29 @@
   var textBox = document.getElementById('entry-text');
   var img = document.getElementById('entry-img');
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function shareBox(url, label) {
+    var box = el('div', 'share');
+    var btn = el('button', 'share-btn', 'Share this work'); btn.type = 'button';
+    var menu = el('div', 'share-menu'); menu.hidden = true;
+    var msg = label + ' \u2013 Salomon Lilian Dutch Old Master Paintings, Amsterdam & Geneva';
+    var mail = el('a', null, 'Email');
+    mail.href = 'mailto:?subject=' + encodeURIComponent(msg) + '&body=' + encodeURIComponent(msg + '\n\n' + url);
+    var wa = el('a', null, 'WhatsApp');
+    wa.href = 'https://wa.me/?text=' + encodeURIComponent(msg + ' ' + url); wa.target = '_blank'; wa.rel = 'noopener';
+    var cp = el('button', null, 'Copy link'); cp.type = 'button';
+    cp.addEventListener('click', function () {
+      function done() { cp.textContent = 'Link copied'; setTimeout(function () { cp.textContent = 'Copy link'; }, 2000); }
+      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { window.prompt('Copy this link:', url); });
+      else window.prompt('Copy this link:', url);
+    });
+    menu.appendChild(mail); menu.appendChild(wa); menu.appendChild(cp);
+    btn.addEventListener('click', function () {
+      if (navigator.share) { navigator.share({ title: msg, text: msg, url: url }).catch(function () {}); }
+      else menu.hidden = !menu.hidden;
+    });
+    box.appendChild(btn); box.appendChild(menu);
+    return box;
+  }
   function open(card) {
     var d = data[card.getAttribute('data-entry')]; if (!d) return;
     var src = card.querySelector('.painting-frame img');
@@ -1316,6 +1346,7 @@
     var det = el('div', 'entry-details');
     d.details.forEach(function (x, i) { if (i) det.appendChild(document.createElement('br')); det.appendChild(document.createTextNode(x)); });
     textBox.appendChild(det);
+    if (d.page) textBox.appendChild(shareBox(location.origin + d.page, d.artist + ', ' + d.title));
     textBox.appendChild(el('div', 'entry-rule'));
     d.lists.forEach(function (pair) {
       var b = el('div', 'entry-block'); b.appendChild(el('h3', null, pair[0]));
